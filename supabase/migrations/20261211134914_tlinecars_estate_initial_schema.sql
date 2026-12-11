@@ -83,8 +83,8 @@ begin
   if v_auth_updated_at <= v_created_at then
     raise exception 'Update the temporary password before enabling administrator access';
   end if;
-  if char_length(coalesce(p_new_password, '')) < 12 then
-    raise exception 'Choose a password with at least 12 characters';
+  if char_length(coalesce(p_new_password, '')) < 8 then
+    raise exception 'Choose a password with at least 8 characters';
   end if;
   if extensions.crypt(p_new_password, v_encrypted_password) <> v_encrypted_password then
     raise exception 'The new password does not match the signed-in account';
