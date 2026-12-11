@@ -263,7 +263,7 @@ function AdminPage({notify}: {notify:(message:ToastMessage)=>void}) {
     if(!supabase)return
     let active=true
     supabase.auth.getSession().then(({data})=>{if(active&&data.session){setSession(data.session);loadProfile(data.session.user.id)}})
-    const {data}=supabase.auth.onAuthStateChange((_event,next)=>{if(!active)return;setSession(next);if(next)loadProfile(next.user.id);else setProfile(null)})
+    const {data}=supabase.auth.onAuthStateChange((_event,next)=>{if(!active)return;setSession(next);if(!next)setProfile(null)})
     return()=>{active=false;data.subscription.unsubscribe()}
   },[])
   async function loadProfile(userId:string){if(!supabase)return;const {data,error}=await supabase.from('tlinecars_admin_members').select('must_change_password,display_name').eq('user_id',userId).maybeSingle();if(error||!data){setProfile({error:true});return}setProfile(data)}

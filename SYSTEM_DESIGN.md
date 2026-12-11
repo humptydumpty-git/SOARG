@@ -45,9 +45,9 @@ The supplied design brief describes a two-sided, trust-sensitive catalogue for a
 ## 7. Risks and launch gates
 - Validate live price/specifications/availability and obtain current listing photography before advertising inventory.
 - Owner must set a unique admin password at first sign-in; secure the Supabase dashboard with MFA.
-- The owner approved additive, namespaced tables on an existing Supabase project after the free-project cap blocked dedicated-project creation. Database schema, seed inventory and Vercel publishable-key wiring are active. A custom auth trigger writes new Auth users to the shared profiles table as officers; admin account creation is awaiting permission for that extra row.
-- Provide an exact registered domain (for example, `tlinecarsestate.<suffix>`) and maintain its DNS records. “Tlinecarsestate” alone is a project label, not a domain.
-- Configure Supabase public values in the matching Vercel environment and run the end-to-end checks after database provisioning.
+- The owner approved additive, namespaced tables on an existing Supabase project after the free-project cap blocked dedicated-project creation. Database schema, seed inventory and Vercel publishable-key wiring are active. The initial administrator is enrolled. Its custom auth trigger wrote one linked profile row to the shared profiles table as an officer, as the owner explicitly approved.
+- The Vercel default host `tlinecarsestate.vercel.app` is assigned; the owner is changing Vercel team protection before public access. An additional custom domain needs its exact suffix and DNS access.
+- The Supabase publishable values are in Vercel production/preview/development and the database migration is applied. Verify public Vercel access after the owner changes project protection.
 - Add privacy notice / retention period and spam protection before handling high-volume enquiry traffic.
 
 ## 8. Acceptance checks

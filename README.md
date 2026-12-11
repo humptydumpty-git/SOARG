@@ -21,24 +21,18 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Without Supabase environment values, the public catalogue uses clearly labelled local sample data. The admin route requires an enrolled Supabase Auth user; Auth enrollment is awaiting one owner decision documented below.
+Without Supabase environment values, the public catalogue uses clearly labelled local sample data. The admin route authenticates against the enrolled Supabase user and forces first-login password rotation.
 
 ## Supabase setup
 
 The migration `supabase/migrations/20261211134914_tlinecars_estate_initial_schema.sql` has been applied to the authorized shared project using only app-prefixed `tlinecars_*` tables, functions, policies and its `tlinecars-listing-media` bucket. It adds public published-only inventory, the private admin roster, privacy-restricted enquiries and clearly marked sample listings. No pre-existing product tables were changed. Do not put a Supabase service-role/secret key in any `VITE_` variable.
 
-The public inventory is connected. Admin Auth enrollment is intentionally pending: this existing Supabase project has a custom `auth.users` trigger that automatically writes a linked row into its unrelated `public.profiles` table (with the `officer` role) whenever a new Auth user is created. Do not create the Lucky Ovie Auth account until the owner explicitly approves that additional side effect or chooses a dedicated Supabase project. After approval, provision the user with `tlinecars@gmail.com`, username `Tlinecars`, and the owner-provided temporary password, then insert its Auth UUID into `public.tlinecars_admin_members`:
+The public inventory and initial administrator are provisioned in the connected project. The Auth user is `tlinecars@gmail.com` / username `Tlinecars`; the existing `auth.users` trigger created its linked `public.profiles` row with the `officer` role as explicitly approved. The password is temporary and intentionally not stored in this repository. Sign in at `/admin` with the password supplied by the owner, then change it immediately to a unique 12+ character password. The database RPC verifies that the submitted replacement matches the Auth password hash and denies listing/storage writes until this step is complete.
 
-```sql
-insert into public.tlinecars_admin_members (user_id, username, display_name, must_change_password)
-values ('<AUTH_USER_UUID>', 'tlinecars', 'Lucky Ovie Moses', true);
-```
-
-Admin signs in at `/admin` with username `Tlinecars` and the temporary password. First sign-in requires changing it to a unique 12+ character password. The SQL RPC only unlocks writes after Supabase Auth reports the password-update timestamp later than the admin enrollment timestamp. The admin roster is never publicly readable; table and storage writes are denied until the admin is enrolled and rotates the bootstrap password.
-
+The admin roster is not publicly readable. Auth account creation remains disabled for public visitors, and no Supabase service-role or secret key is included in the client build. The admin’s recovery email uses the business contact email from the supplied flyer.
 ## Vercel
 
-The two **publishable** Supabase values are configured in Vercel for production, preview and development; the branch preview will rebuild with the database connection. The Vercel address `https://tlinecarsestate.vercel.app` is assigned. An additional custom domain requires its exact registered suffix and DNS access. Do not expose database passwords, Supabase secret keys or service-role keys to the browser.
+The two **publishable** Supabase values are configured in Vercel for production, preview and development; the branch preview will rebuild with the database connection. The Vercel address `https://tlinecarsestate.vercel.app` is assigned. The project currently uses the Vercel team sign-in protection; the owner is changing its protection setting before public launch. An additional custom domain requires its exact registered suffix and DNS access. Do not expose database passwords, Supabase secret keys or service-role keys to the browser.
 
 ## Verify
 
