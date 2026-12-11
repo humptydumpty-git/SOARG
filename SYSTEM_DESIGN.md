@@ -24,10 +24,10 @@ The supplied design brief describes a two-sided, trust-sensitive catalogue for a
 8. Responsive navigation, useful focus states, readable contrast, semantic controls, alternative text and reduced-motion handling.
 
 ## 4. Data model
-- `listings`: one entity with a checked `kind` discriminator (`property` / `vehicle`), common title/location/purpose/price/status/description/gallery fields and kind-specific property or vehicle specifications. `is_published` controls the public catalogue; `is_demo` labels seed inventory.
-- `admin_members`: private mapping from Supabase Auth user UUID to normalized username, display name and first-login rotation state.
-- `enquiries`: public insert-only contact records; read is restricted to an active admin.
-- `listing-media` Storage bucket: public image retrieval, uploads/updates/deletes restricted to active administrators.
+- `tlinecars_listings`: one entity with a checked `kind` discriminator (`property` / `vehicle`), common title/location/purpose/price/status/description/gallery fields and kind-specific property or vehicle specifications. `is_published` controls the public catalogue; `is_demo` labels seed inventory.
+- `tlinecars_admin_members`: private mapping from Supabase Auth user UUID to normalized username, display name and first-login rotation state.
+- `tlinecars_enquiries`: public insert-only contact records; read is restricted to an active admin.
+- `tlinecars-listing-media` Storage bucket: public image retrieval, uploads/updates/deletes restricted to active administrators.
 
 ## 5. Architecture
 - Vite + React + TypeScript SPA, React Router routes, accessible custom components and local image assets.
@@ -45,7 +45,7 @@ The supplied design brief describes a two-sided, trust-sensitive catalogue for a
 ## 7. Risks and launch gates
 - Validate live price/specifications/availability and obtain current listing photography before advertising inventory.
 - Owner must set a unique admin password at first sign-in; secure the Supabase dashboard with MFA.
-- Confirm use of the existing Supabase project or have the project cap resolved. The account's free-project limit prevented creating a separate production database from this session.
+- The owner approved additive, namespaced tables on an existing Supabase project after the free-project cap blocked dedicated-project creation. Database schema, seed inventory and Vercel publishable-key wiring are active. A custom auth trigger writes new Auth users to the shared profiles table as officers; admin account creation is awaiting permission for that extra row.
 - Provide an exact registered domain (for example, `tlinecarsestate.<suffix>`) and maintain its DNS records. “Tlinecarsestate” alone is a project label, not a domain.
 - Configure Supabase public values in the matching Vercel environment and run the end-to-end checks after database provisioning.
 - Add privacy notice / retention period and spam protection before handling high-volume enquiry traffic.

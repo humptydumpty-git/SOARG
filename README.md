@@ -21,16 +21,16 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Without Supabase environment values, the public catalogue uses clearly labelled local sample data. The admin login is intentionally unavailable until the private database and auth configuration are connected.
+Without Supabase environment values, the public catalogue uses clearly labelled local sample data. The admin route requires an enrolled Supabase Auth user; Auth enrollment is awaiting one owner decision documented below.
 
 ## Supabase setup
 
-Apply `supabase/migrations/202612110001_initial_schema.sql` to the dedicated Supabase project. It creates public published-only listings, an admin roster, privacy-restricted enquiries, an admin-gated listing image bucket and illustrative seed listings. Do not put a Supabase service-role/secret key in any `VITE_` variable.
+The migration `supabase/migrations/20261211134914_tlinecars_estate_initial_schema.sql` has been applied to the authorized shared project using only app-prefixed `tlinecars_*` tables, functions, policies and its `tlinecars-listing-media` bucket. It adds public published-only inventory, the private admin roster, privacy-restricted enquiries and clearly marked sample listings. No pre-existing product tables were changed. Do not put a Supabase service-role/secret key in any `VITE_` variable.
 
-Create the bootstrap auth user in Supabase Auth with email `tlinecars@admin.tlinecarsestate.com` and the temporary password supplied by the owner. Confirm the email. Then insert that Auth user's UUID in the SQL editor:
+The public inventory is connected. Admin Auth enrollment is intentionally pending: this existing Supabase project has a custom `auth.users` trigger that automatically writes a linked row into its unrelated `public.profiles` table (with the `officer` role) whenever a new Auth user is created. Do not create the Lucky Ovie Auth account until the owner explicitly approves that additional side effect or chooses a dedicated Supabase project. After approval, provision the user with `tlinecars@gmail.com`, username `Tlinecars`, and the owner-provided temporary password, then insert its Auth UUID into `public.tlinecars_admin_members`:
 
 ```sql
-insert into public.admin_members (user_id, username, display_name, must_change_password)
+insert into public.tlinecars_admin_members (user_id, username, display_name, must_change_password)
 values ('<AUTH_USER_UUID>', 'tlinecars', 'Lucky Ovie Moses', true);
 ```
 
@@ -38,7 +38,7 @@ Admin signs in at `/admin` with username `Tlinecars` and the temporary password.
 
 ## Vercel
 
-Set the two **publishable** Supabase values as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel's project environment for production, preview and local development, then redeploy. Do not expose database passwords, Supabase secret keys or service-role keys to the browser. The requested custom domain needs a complete registered domain suffix and DNS access; a project name by itself is not a routable custom domain.
+The two **publishable** Supabase values are configured in Vercel for production, preview and development; the branch preview will rebuild with the database connection. The Vercel address `https://tlinecarsestate.vercel.app` is assigned. An additional custom domain requires its exact registered suffix and DNS access. Do not expose database passwords, Supabase secret keys or service-role keys to the browser.
 
 ## Verify
 

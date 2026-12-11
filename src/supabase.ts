@@ -10,7 +10,7 @@ export const supabase = isSupabaseConfigured ? createClient(url!, key!, {
 
 export async function loadListings(): Promise<Listing[]> {
   if (!supabase) return []
-  const { data, error } = await supabase.from('listings').select('*').eq('is_published', true).order('created_at', { ascending:false })
+  const { data, error } = await supabase.from('tlinecars_listings').select('*').eq('is_published', true).order('created_at', { ascending:false })
   if (error) throw error
   return (data ?? []) as Listing[]
 }

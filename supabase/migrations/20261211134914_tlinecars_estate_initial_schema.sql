@@ -1,8 +1,8 @@
 -- Tlinecars Estate by Lucky Ovie Moses
 -- Schema for a public inventory and private admin back office.
-create extension if not exists pgcrypto with schema extensions;
+-- All app relations are namespaced to keep the pre-existing project untouched.
 
-create table if not exists public.admin_members (
+create table if not exists public.tlinecars_admin_members (
   user_id uuid primary key references auth.users(id) on delete cascade,
   username text not null unique check (username = lower(username)),
   display_name text not null default 'Lucky Ovie Moses',
@@ -10,7 +10,7 @@ create table if not exists public.admin_members (
   created_at timestamptz not null default now()
 );
 
-create table if not exists public.listings (
+create table if not exists public.tlinecars_listings (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique,
   kind text not null check (kind in ('property','vehicle')),
@@ -44,69 +44,76 @@ create table if not exists public.listings (
   )
 );
 
-create index if not exists listings_published_kind_created_idx on public.listings (is_published, kind, created_at desc);
-create index if not exists listings_location_idx on public.listings using gin (to_tsvector('simple', location));
+create index if not exists tlinecars_listings_published_kind_created_idx on public.tlinecars_listings (is_published, kind, created_at desc);
+create index if not exists tlinecars_listings_location_idx on public.tlinecars_listings using gin (to_tsvector('simple', location));
 
-create or replace function public.touch_updated_at()
-returns trigger language plpgsql set search_path = public as $$
+create or replace function public.tlinecars_touch_updated_at()
+returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at = now(); return new; end;
 $$;
-drop trigger if exists listings_touch_updated_at on public.listings;
-create trigger listings_touch_updated_at before update on public.listings
-for each row execute procedure public.touch_updated_at();
+drop trigger if exists tlinecars_listings_touch_updated_at on public.tlinecars_listings;
+create trigger tlinecars_listings_touch_updated_at before update on public.tlinecars_listings
+for each row execute procedure public.tlinecars_touch_updated_at();
 
-create or replace function public.is_active_admin()
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function public.tlinecars_is_active_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
   select exists (
-    select 1 from public.admin_members m
+    select 1 from public.tlinecars_admin_members m
     where m.user_id = (select auth.uid()) and m.must_change_password = false
   );
 $$;
-revoke all on function public.is_active_admin() from public;
-grant execute on function public.is_active_admin() to anon, authenticated;
+revoke all on function public.tlinecars_is_active_admin() from public;
+grant execute on function public.tlinecars_is_active_admin() to anon, authenticated;
 
 -- Password rotation is enforced at the data layer: the admin must update their
 -- Supabase Auth password after their admin row is created before enabling writes.
-create or replace function public.complete_admin_setup()
-returns void language plpgsql security definer set search_path = public, auth as $$
+create or replace function public.tlinecars_complete_admin_setup(p_new_password text)
+returns void language plpgsql security definer set search_path = '' as $$
 declare
   v_user uuid := auth.uid();
   v_auth_updated_at timestamptz;
   v_created_at timestamptz;
+  v_encrypted_password text;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
-  select u.updated_at, m.created_at into v_auth_updated_at, v_created_at
-  from auth.users u join public.admin_members m on m.user_id = u.id
+  select u.updated_at, m.created_at, u.encrypted_password into v_auth_updated_at, v_created_at, v_encrypted_password
+  from auth.users u join public.tlinecars_admin_members m on m.user_id = u.id
   where u.id = v_user and m.must_change_password = true;
   if v_created_at is null then raise exception 'No pending administrator setup'; end if;
   if v_auth_updated_at <= v_created_at then
     raise exception 'Update the temporary password before enabling administrator access';
   end if;
-  update public.admin_members set must_change_password = false where user_id = v_user;
+  if char_length(coalesce(p_new_password, '')) < 12 then
+    raise exception 'Choose a password with at least 12 characters';
+  end if;
+  if extensions.crypt(p_new_password, v_encrypted_password) <> v_encrypted_password then
+    raise exception 'The new password does not match the signed-in account';
+  end if;
+  update public.tlinecars_admin_members set must_change_password = false where user_id = v_user;
 end;
 $$;
-revoke all on function public.complete_admin_setup() from public;
-grant execute on function public.complete_admin_setup() to authenticated;
+revoke all on function public.tlinecars_complete_admin_setup(text) from public;
+grant execute on function public.tlinecars_complete_admin_setup(text) to authenticated;
 
-alter table public.admin_members enable row level security;
-drop policy if exists "admin can read their own enrollment" on public.admin_members;
-create policy "admin can read their own enrollment" on public.admin_members
+alter table public.tlinecars_admin_members enable row level security;
+drop policy if exists "tlinecars can read own admin enrollment" on public.tlinecars_admin_members;
+create policy "tlinecars can read own admin enrollment" on public.tlinecars_admin_members
   for select to authenticated using (user_id = (select auth.uid()));
 -- No client-side insert, update or delete policy: enrollment is an owner-only operation.
 
-alter table public.listings enable row level security;
-drop policy if exists "public can read published listings" on public.listings;
-create policy "public can read published listings" on public.listings
-  for select to anon, authenticated using (is_published = true or public.is_active_admin());
-drop policy if exists "admins manage listings" on public.listings;
-create policy "admins manage listings" on public.listings
-  for all to authenticated using (public.is_active_admin()) with check (public.is_active_admin());
+alter table public.tlinecars_listings enable row level security;
+drop policy if exists "tlinecars public read published listings" on public.tlinecars_listings;
+create policy "tlinecars public read published listings" on public.tlinecars_listings
+  for select to anon, authenticated using (is_published = true or public.tlinecars_is_active_admin());
+drop policy if exists "tlinecars admins manage listings" on public.tlinecars_listings;
+create policy "tlinecars admins manage listings" on public.tlinecars_listings
+  for all to authenticated using (public.tlinecars_is_active_admin()) with check (public.tlinecars_is_active_admin());
 
-grant select on public.listings to anon, authenticated;
-grant insert, update, delete on public.listings to authenticated;
-grant select on public.admin_members to authenticated;
+grant select on public.tlinecars_listings to anon, authenticated;
+grant insert, update, delete on public.tlinecars_listings to authenticated;
+grant select on public.tlinecars_admin_members to authenticated;
 
-create table if not exists public.enquiries (
+create table if not exists public.tlinecars_enquiries (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 2 and 100),
   phone text not null check (char_length(phone) between 5 and 40),
@@ -114,36 +121,36 @@ create table if not exists public.enquiries (
   message text not null check (char_length(message) between 10 and 3000),
   created_at timestamptz not null default now()
 );
-alter table public.enquiries enable row level security;
-drop policy if exists "visitors may submit an enquiry" on public.enquiries;
-create policy "visitors may submit an enquiry" on public.enquiries
+alter table public.tlinecars_enquiries enable row level security;
+drop policy if exists "tlinecars visitors submit an enquiry" on public.tlinecars_enquiries;
+create policy "tlinecars visitors submit an enquiry" on public.tlinecars_enquiries
   for insert to anon, authenticated with check (true);
-drop policy if exists "admins may read enquiries" on public.enquiries;
-create policy "admins may read enquiries" on public.enquiries
-  for select to authenticated using (public.is_active_admin());
-grant insert on public.enquiries to anon, authenticated;
-grant select on public.enquiries to authenticated;
+drop policy if exists "tlinecars admins read enquiries" on public.tlinecars_enquiries;
+create policy "tlinecars admins read enquiries" on public.tlinecars_enquiries
+  for select to authenticated using (public.tlinecars_is_active_admin());
+grant insert on public.tlinecars_enquiries to anon, authenticated;
+grant select on public.tlinecars_enquiries to authenticated;
 
 -- Private writing with public delivery for uploaded listing photos.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('listing-media', 'listing-media', true, 8388608, array['image/jpeg','image/png','image/webp'])
+values ('tlinecars-listing-media', 'tlinecars-listing-media', true, 8388608, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set public = true, file_size_limit = 8388608, allowed_mime_types = array['image/jpeg','image/png','image/webp'];
-drop policy if exists "listing photos are public" on storage.objects;
-create policy "listing photos are public" on storage.objects for select to anon, authenticated
-  using (bucket_id = 'listing-media');
-drop policy if exists "admins upload listing photos" on storage.objects;
-create policy "admins upload listing photos" on storage.objects for insert to authenticated
-  with check (bucket_id = 'listing-media' and public.is_active_admin());
-drop policy if exists "admins update listing photos" on storage.objects;
-create policy "admins update listing photos" on storage.objects for update to authenticated
-  using (bucket_id = 'listing-media' and public.is_active_admin()) with check (bucket_id = 'listing-media' and public.is_active_admin());
-drop policy if exists "admins delete listing photos" on storage.objects;
-create policy "admins delete listing photos" on storage.objects for delete to authenticated
-  using (bucket_id = 'listing-media' and public.is_active_admin());
+drop policy if exists "tlinecars listing photos are public" on storage.objects;
+create policy "tlinecars listing photos are public" on storage.objects for select to anon, authenticated
+  using (bucket_id = 'tlinecars-listing-media');
+drop policy if exists "tlinecars admins upload listing photos" on storage.objects;
+create policy "tlinecars admins upload listing photos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'tlinecars-listing-media' and public.tlinecars_is_active_admin());
+drop policy if exists "tlinecars admins update listing photos" on storage.objects;
+create policy "tlinecars admins update listing photos" on storage.objects for update to authenticated
+  using (bucket_id = 'tlinecars-listing-media' and public.tlinecars_is_active_admin()) with check (bucket_id = 'tlinecars-listing-media' and public.tlinecars_is_active_admin());
+drop policy if exists "tlinecars admins delete listing photos" on storage.objects;
+create policy "tlinecars admins delete listing photos" on storage.objects for delete to authenticated
+  using (bucket_id = 'tlinecars-listing-media' and public.tlinecars_is_active_admin());
 
 -- Safe demonstration inventory only. Each record is clearly marked as a sample,
 -- so it must not be represented as an actual listing or live offer.
-insert into public.listings
+insert into public.tlinecars_listings
 (slug,kind,title,location,purpose,property_type,bedrooms,bathrooms,area_sqm,brand,model,year,condition,mileage,transmission,fuel,colour,price,status,description,features,images,is_demo,is_published)
 values
 ('sunlit-family-home-gwarinpa','property','A considered family home in Gwarinpa','Gwarinpa, Abuja','For sale','Detached duplex',4,5,420,null,null,null,null,null,null,null,null,185000000,'Available','A spacious, illustrative four-bedroom family residence with generous living spaces, a private garden and a quiet address in Gwarinpa. This sample listing is for layout demonstration only; all details, availability and price require confirmation.',array['Boys quarters','Private garden','Gated estate','Parking for 3'],array['/images/abuja-residence.jpg'],true,true),
