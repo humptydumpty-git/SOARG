@@ -1,5 +1,5 @@
-const CACHE = 'tlinecars-shell-v1';
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/pwa-icon.svg'];
+const CACHE = 'thopline-shell-v2';
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/pwa-icon.svg', '/images/thopline-mark.png', '/pwa-192.png', '/pwa-512.png', '/apple-touch-icon.png'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
