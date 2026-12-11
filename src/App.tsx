@@ -75,7 +75,7 @@ function Footer() {
     <div className="footer-brand-col"><Brand light/><p>Good decisions start with good conversations. Find your next address or your next drive—with someone who listens first.</p><a className="footer-email" href="mailto:tlinecars@gmail.com">tlinecars@gmail.com <ArrowRight size={15}/></a></div>
     <div className="footer-link-col"><strong>Explore</strong><Link to="/properties">Properties</Link><Link to="/cars">Cars & motoring</Link><Link to="/about">Meet Lucky</Link><Link to="/contact">Get in touch</Link></div>
     <div className="footer-contact-col"><strong>Start a conversation</strong><span>Abuja, Federal Capital Territory</span><a href="tel:+2348160875927">+234 816 087 5927</a><a href="tel:+2347017981706">+234 701 798 1706</a><a href={whatsappUrl('Hello Lucky, I’d like to talk about your services.')} target="_blank" rel="noreferrer" className="footer-chat"><MessageCircle size={15}/> Message Lucky</a></div>
-  </div><div className="container"><InstallControl/></div><div className="container footer-bottom"><span>© {new Date().getFullYear()} Thopline Estate by Lucky Ovie Moses</span><span>Made for Abuja. Built around trust.</span><Link to="/admin">Admin</Link></div></footer>
+  </div><div className="container"><InstallControl/></div><div className="container footer-bottom"><span>© {new Date().getFullYear()} Thopline by Lucky Ovie Moses</span><span className="developer-credit">Developed by <strong>Hump Signature</strong></span><span className="footer-tagline">Made for Abuja. Built around trust.</span><Link to="/admin">Admin</Link></div></footer>
 }
 
 function InstallControl() {
@@ -328,7 +328,7 @@ function App() {
   useEffect(()=>{
     const path=location.pathname
     const listing=path.split('/').length===3?listings.find(item=>item.slug===path.split('/')[2]):undefined
-    const title=listing?`${listing.title} | Thopline by Lucky Ovie`:path.startsWith('/properties')?'Abuja Properties | Thopline by Lucky Ovie':path.startsWith('/cars')?'Cars in Abuja | Thopline by Lucky Ovie':path==='/about'?'Meet Lucky Ovie Moses | Thopline':path==='/contact'?'Contact Lucky Ovie Moses | Thopline':path==='/admin'?'Admin Sign In | Thopline Estate':'Thopline Estate | Abuja Properties & Cars'
+    const title=listing?`${listing.title} | Thopline by Lucky Ovie`:path.startsWith('/properties')?'Abuja Properties | Thopline by Lucky Ovie':path.startsWith('/cars')?'Cars in Abuja | Thopline by Lucky Ovie':path==='/about'?'Meet Lucky Ovie Moses | Thopline':path==='/contact'?'Contact Lucky Ovie Moses | Thopline':path==='/admin'?'Admin Sign In | Thopline by Lucky Ovie':'Thopline by Lucky Ovie | Abuja Properties & Cars'
     const description=listing?`${listing.title}, ${listing.location}. ${listing.is_demo?'Illustrative sample listing — verify all details.':''} Enquire directly with Lucky Ovie Moses.`:'Explore homes and quality vehicles in Abuja with Lucky Ovie Moses. Thoughtful real estate and automotive service, with direct WhatsApp contact.'
     document.title=title
     const meta=document.querySelector<HTMLMetaElement>('meta[name="description"]')
