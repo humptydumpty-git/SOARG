@@ -11,7 +11,7 @@ Mobile-first property and automotive catalogue for Abuja, based on the supplied 
 - Admin area with Supabase Auth, forced first-login password replacement, listing creation, status/publish controls, deletion, photo uploads and privacy-protected contact submissions.
 - Day and night viewing modes via a header toggle: follows the device's light/dark preference until the visitor chooses, remembers the choice in `localStorage`, updates the browser `theme-color`, and applies before first paint so there is no flash of the wrong theme.
 - PWA manifest, Android 192/512 icons, Apple touch icon, offline shell caching and install-to-home-screen support.
-- Demo listings are explicitly labelled illustrative and not live offers; their location, prices, availability and specifications must be confirmed. Replace them with verified inventory in the admin area before promoting any property or vehicle as available.
+- Public pages show only the real inventory published from the admin area. The sample listings have been removed; when a collection has no published items yet, the page shows a friendly empty state inviting visitors to contact Lucky instead.
 
 ## Local development
 
@@ -22,11 +22,11 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Without Supabase environment values, the public catalogue uses clearly labelled local sample data. The admin route authenticates against the enrolled Supabase user and forces first-login password rotation.
+Without Supabase environment values, the public catalogue shows an empty state (no sample data is bundled). The admin route authenticates against the enrolled Supabase user and forces first-login password rotation.
 
 ## Supabase setup
 
-The migration `supabase/migrations/20261211134914_tlinecars_estate_initial_schema.sql` has been applied to the authorized shared project using only app-prefixed `tlinecars_*` tables, functions, policies and its `tlinecars-listing-media` bucket. It adds public published-only inventory, the private admin roster, privacy-restricted enquiries and clearly marked sample listings. No pre-existing product tables were changed. Do not put a Supabase service-role/secret key in any `VITE_` variable.
+The migration `supabase/migrations/20261211134914_tlinecars_estate_initial_schema.sql` has been applied to the authorized shared project using only app-prefixed `tlinecars_*` tables, functions, policies and its `tlinecars-listing-media` bucket. It adds public published-only inventory, the private admin roster, privacy-restricted enquiries and the `tlinecars-listing-media` bucket. The original seed sample listings were removed by `supabase/migrations/20261215173857_remove_tlinecars_sample_inventory.sql` once the real inventory began to be uploaded. No pre-existing product tables were changed. Do not put a Supabase service-role/secret key in any `VITE_` variable.
 
 The public inventory and initial administrator are provisioned in the connected project. The Auth user is `tlinecars@gmail.com` / username `Tlinecars`; the existing `auth.users` trigger created its linked `public.profiles` row with the `officer` role as explicitly approved. The password is temporary and intentionally not stored in this repository. Sign in at `/admin` with the password supplied by the owner, then change it immediately to a unique password with at least 8 characters. The database RPC verifies that the submitted replacement matches the Auth password hash and denies listing/storage writes until this step is complete.
 
