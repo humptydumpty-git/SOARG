@@ -3,14 +3,15 @@ import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useS
 import {
   ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, BedDouble, Building2, CarFront, Check,
   ChevronDown, ChevronRight, CircleHelp, Clock3, Fuel, Gauge, Heart, Home, KeyRound, Layers3,
-  ListFilter, LoaderCircle, LockKeyhole, MapPin, Menu, MessageCircle, MoveUpRight, Phone,
-  Search, Send, ShieldCheck, SlidersHorizontal, Sparkles, Tag, X, Zap,
+  ListFilter, LoaderCircle, LockKeyhole, MapPin, Menu, MessageCircle, Moon, MoveUpRight, Phone,
+  Search, Send, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Tag, X, Zap,
 } from 'lucide-react'
 import type { Listing, Kind, ListingStatus } from './data'
 import { demoListings, formatNaira, formatPrice, listingMessage, normalizedWhatsAppNumber, whatsappUrl } from './data'
 import { Brand } from './brand'
 import { IdCardPage } from './IdCard'
 import { isSupabaseConfigured, loadListings, supabase } from './supabase'
+import { useTheme, type Theme } from './theme'
 
 type ToastMessage = { text:string; type?:'error'|'success' }
 
@@ -51,7 +52,15 @@ function ListingCard({ item, index=0 }: { item:Listing; index?:number }) {
   </article>
 }
 
-function Header() {
+function ThemeToggle({ theme, onToggle }: { theme:Theme; onToggle:()=>void }) {
+  const next = theme === 'dark' ? 'light' : 'dark'
+  return <button type="button" className="theme-toggle" onClick={onToggle} aria-label={`Switch to ${next} mode`} aria-pressed={theme === 'dark'} title={`Switch to ${next} mode`}>
+    <span className="theme-toggle-icon">{theme === 'dark' ? <Sun size={17}/> : <Moon size={16}/>}</span>
+    <span className="theme-toggle-label">{theme === 'dark' ? 'Day mode' : 'Night mode'}</span>
+  </button>
+}
+
+function Header({ theme, onToggleTheme }: { theme:Theme; onToggleTheme:()=>void }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
   useEffect(() => setMenuOpen(false), [location.pathname])
@@ -67,7 +76,7 @@ function Header() {
         <NavLink to="/contact" className={({isActive})=>isActive?'nav-active':''}>Contact</NavLink>
         <Link to="/contact" className="mobile-contact-cta">Let’s talk <ArrowRight size={16}/></Link>
       </nav>
-      <div className="nav-actions"><a className="nav-whatsapp" href={whatsappUrl('Hello Lucky, I would like to make an enquiry.')} target="_blank" rel="noreferrer"><MessageCircle size={16}/><span>WhatsApp</span></a><button className="menu-toggle" onClick={()=>setMenuOpen(!menuOpen)} aria-label={menuOpen?'Close menu':'Open menu'} aria-expanded={menuOpen}>{menuOpen?<X/>:<Menu/>}</button></div>
+      <div className="nav-actions"><ThemeToggle theme={theme} onToggle={onToggleTheme}/><a className="nav-whatsapp" href={whatsappUrl('Hello Lucky, I would like to make an enquiry.')} target="_blank" rel="noreferrer"><MessageCircle size={16}/><span>WhatsApp</span></a><button className="menu-toggle" onClick={()=>setMenuOpen(!menuOpen)} aria-label={menuOpen?'Close menu':'Open menu'} aria-expanded={menuOpen}>{menuOpen?<X/>:<Menu/>}</button></div>
     </div></header>
   </>
 }
@@ -322,6 +331,7 @@ function AdminPage({notify}: {notify:(message:ToastMessage)=>void}) {
 }
 function App() {
   const {listings}=useInventory()
+  const {theme,toggleTheme}=useTheme()
   const [toast,setToast]=useState<ToastMessage|null>(null)
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),4300);return()=>clearTimeout(timer)},[toast])
   const notify=(message:ToastMessage)=>setToast(message)
@@ -336,7 +346,7 @@ function App() {
     const meta=document.querySelector<HTMLMetaElement>('meta[name="description"]')
     if(meta)meta.content=description
   },[location.pathname,listings])
-  return <><Header/><Routes><Route path="/" element={<HomePage listings={listings}/>}/><Route path="/properties" element={<ListingPage kind="property" listings={listings}/>}/><Route path="/cars" element={<ListingPage kind="vehicle" listings={listings}/>}/><Route path="/properties/:slug" element={<DetailPage listings={listings}/>}/><Route path="/cars/:slug" element={<DetailPage listings={listings}/>}/><Route path="/about" element={<AboutPage/>}/><Route path="/id-card" element={<IdCardPage/>}/><Route path="/contact" element={<ContactPage notify={notify}/>}/><Route path="/admin" element={<AdminPage notify={notify}/>}/><Route path="*" element={<main className="not-found"><div className="container"><CircleHelp size={30}/><h1>That page isn't here.</h1><Link to="/" className="button button-dark">Back to the beginning <ArrowRight size={16}/></Link></div></main>}/></Routes><Footer/><WhatsAppFloat/>{toast&&<div role="status" className={`toast ${toast.type==='error'?'toast-error':''}`}><span>{toast.type==='error'?<CircleHelp size={17}/>:<Check size={17}/>}</span>{toast.text}<button aria-label="Dismiss" onClick={()=>setToast(null)}><X size={15}/></button></div>}</>
+  return <><Header theme={theme} onToggleTheme={toggleTheme}/><Routes><Route path="/" element={<HomePage listings={listings}/>}/><Route path="/properties" element={<ListingPage kind="property" listings={listings}/>}/><Route path="/cars" element={<ListingPage kind="vehicle" listings={listings}/>}/><Route path="/properties/:slug" element={<DetailPage listings={listings}/>}/><Route path="/cars/:slug" element={<DetailPage listings={listings}/>}/><Route path="/about" element={<AboutPage/>}/><Route path="/id-card" element={<IdCardPage/>}/><Route path="/contact" element={<ContactPage notify={notify}/>}/><Route path="/admin" element={<AdminPage notify={notify}/>}/><Route path="*" element={<main className="not-found"><div className="container"><CircleHelp size={30}/><h1>That page isn't here.</h1><Link to="/" className="button button-dark">Back to the beginning <ArrowRight size={16}/></Link></div></main>}/></Routes><Footer/><WhatsAppFloat/>{toast&&<div role="status" className={`toast ${toast.type==='error'?'toast-error':''}`}><span>{toast.type==='error'?<CircleHelp size={17}/>:<Check size={17}/>}</span>{toast.text}<button aria-label="Dismiss" onClick={()=>setToast(null)}><X size={15}/></button></div>}</>
 }
 
 export default App

@@ -9,6 +9,7 @@ Mobile-first property and automotive catalogue for Abuja, based on the supplied 
 - Listing-specific WhatsApp messages and direct calls to the flyer-confirmed primary line `+234 816 087 5927`. The alternate line is shown on the site as `+234 701 798 1706`.
 - Real profile photo from the supplied attachment plus custom-made Abuja property and motoring photography.
 - Admin area with Supabase Auth, forced first-login password replacement, listing creation, status/publish controls, deletion, photo uploads and privacy-protected contact submissions.
+- Day and night viewing modes via a header toggle: follows the device's light/dark preference until the visitor chooses, remembers the choice in `localStorage`, updates the browser `theme-color`, and applies before first paint so there is no flash of the wrong theme.
 - PWA manifest, Android 192/512 icons, Apple touch icon, offline shell caching and install-to-home-screen support.
 - Demo listings are explicitly labelled illustrative and not live offers; their location, prices, availability and specifications must be confirmed. Replace them with verified inventory in the admin area before promoting any property or vehicle as available.
 
