@@ -5,7 +5,7 @@ import { whatsappUrl } from './data'
 
 const ID_NUMBER = 'TLC-LOM-2024-001'
 const ISSUED = 'December 2024'
-const AGENT_EMAIL = 'mail@tlinecars.com'
+const AGENT_EMAIL = 'Mail-tlinecars.com'
 
 function IdentityCard() {
   return (
