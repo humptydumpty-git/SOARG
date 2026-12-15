@@ -101,6 +101,7 @@
 .idcard-return .button{min-width:200px}
 
 .about-id-link{margin-top:16px}
+.agent-id-link{margin-top:15px;color:#667b6b}
 
 @media(max-width:520px){
   .id-card-body{grid-template-columns:1fr}
