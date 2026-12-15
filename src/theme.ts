@@ -4,7 +4,7 @@ export type Theme = 'light' | 'dark'
 
 const STORAGE_KEY = 'thopline:theme'
 const LIGHT_CHROME = '#113b32'
-const DARK_CHROME = '#0b1512'
+const DARK_CHROME = '#000000'
 
 function systemPrefersDark() {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches
