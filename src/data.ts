@@ -30,6 +30,9 @@ export type Listing = {
   created_at?: string
 }
 
+/** Public contact email, shown in the footer, on the contact page and on the ID card. */
+export const CONTACT_EMAIL = 'tlinecars@gmail.com'
+
 export const formatNaira = (amount:number, compact = false) => new Intl.NumberFormat('en-NG', {
   style:'currency', currency:'NGN', maximumFractionDigits:0,
   notation:compact && amount >= 1_000_000 ? 'compact' : 'standard', compactDisplay:'short',

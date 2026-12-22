@@ -6,12 +6,11 @@ import '@fontsource/tinos/latin-400.css'
 import '@fontsource/tinos/latin-400-italic.css'
 import '@fontsource/tinos/latin-700.css'
 import '@fontsource/tinos/latin-700-italic.css'
-import { whatsappUrl } from './data'
+import { CONTACT_EMAIL, whatsappUrl } from './data'
 import { LOGO_PATH, QR_PATH, QR_SIZE } from './idCardArt'
 
 const STAFF_ID = 'TCRS-001'
 const AGENT_PHONE = '+234 816 087 5927'
-const AGENT_EMAIL = 'Mail-tlinecars.com'
 const PDF_URL = '/thopline-id-card-a4.pdf'
 
 const SERVICES = [
@@ -92,7 +91,7 @@ function CardFront() {
   const rows: { icon: typeof Contact; label: string; value: string; href?: string }[] = [
     { icon: Contact, label: 'Staff ID', value: STAFF_ID },
     { icon: Phone, label: 'Phone', value: AGENT_PHONE, href: `tel:${AGENT_PHONE.replace(/\s/g, '')}` },
-    { icon: Mail, label: 'Email', value: AGENT_EMAIL },
+    { icon: Mail, label: 'Email', value: CONTACT_EMAIL, href: `mailto:${CONTACT_EMAIL}` },
   ]
   return (
     <CardSheet side="front" label="Front of the identity card of Mr. Lucky Ovie Moses, CEO and Founder">
