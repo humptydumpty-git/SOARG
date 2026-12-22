@@ -1,4 +1,4 @@
-const CACHE = 'thopline-shell-v5';
+const CACHE = 'thopline-shell-v6';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/pwa-icon.svg', '/images/thopline-mark.png', '/pwa-192.png', '/pwa-512.png', '/apple-touch-icon.png'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
