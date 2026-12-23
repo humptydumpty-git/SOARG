@@ -10,19 +10,20 @@ import type { Listing, Kind, ListingStatus } from './data'
 import { CONTACT_EMAIL, formatNaira, formatPrice, listingMessage, normalizedWhatsAppNumber, whatsappUrl } from './data'
 import { Brand } from './brand'
 import { IdCardPage } from './IdCard'
+import { preparePhoto } from './photo'
 import { isSupabaseConfigured, loadListings, supabase } from './supabase'
 import { useTheme, type Theme } from './theme'
 
 type ToastMessage = { text:string; type?:'error'|'success' }
 
-function useInventory() {
+function useInventory(path:string) {
   const [remote, setRemote] = useState<Listing[]>([])
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (!supabase) { setLoaded(true); return }
-    loadListings().then((items) => { setRemote(items); setLoaded(true) }).catch(() => { setFailed(true); setLoaded(true) })
-  }, [])
+    loadListings().then((items) => { setRemote(items); setFailed(false); setLoaded(true) }).catch(() => { setFailed(true); setLoaded(true) })
+  }, [path])
   return { listings: remote, loaded, failed }
 }
 
@@ -272,6 +273,8 @@ function AdminPage({notify}: {notify:(message:ToastMessage)=>void}) {
   const [formKind,setFormKind]=useState<Kind>('property')
   const [uploadBusy,setUploadBusy]=useState(false)
   const [photoUrl,setPhotoUrl]=useState('')
+  const [saving,setSaving]=useState(false)
+  const [formError,setFormError]=useState('')
 
   useEffect(()=>{
     if(!supabase)return
@@ -296,24 +299,42 @@ function AdminPage({notify}: {notify:(message:ToastMessage)=>void}) {
   async function login(e:FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);const loginName=username.trim().toLowerCase();const email=loginName==='tlinecars'?'tlinecars@gmail.com':loginName;const {data,error}=await supabase.auth.signInWithPassword({email,password});setBusy(false);if(error){console.error('Admin sign-in failed',{status:error.status,code:error.code,message:error.message});notify({text:`Sign-in error${error.status?` · HTTP ${error.status}`:''}: ${error.message}`,type:'error'});return}setSession(data.session);await loadProfile(data.user.id)}
   async function changePassword(e:FormEvent){e.preventDefault();if(!supabase)return;if(newPassword.length<8){notify({text:'Choose a password with at least 8 characters.',type:'error'});return}setBusy(true);const {error}=await supabase.auth.updateUser({password:newPassword});if(error){setBusy(false);notify({text:'Password could not be updated. Please try again.',type:'error'});return}const {error:completeError}=await supabase.rpc('tlinecars_complete_admin_setup',{p_new_password:newPassword});setBusy(false);if(completeError){notify({text:'Password changed, but the account still needs to be enabled. Contact the site administrator.',type:'error'});return}await loadProfile(session.user.id);setPassword('');setNewPassword('');notify({text:'New password saved. Your admin access is ready.',type:'success'})}
   async function signOut(){await supabase?.auth.signOut();setSession(null);setProfile(null)}
-  function startCreate(){setDraft(null);setFormKind('property');setPhotoUrl('');setShowForm(true)}
-  function startEdit(item:Listing){setDraft(item);setFormKind(item.kind);setPhotoUrl(item.images?.[0]||'');setShowForm(true);window.scrollTo({top:400,behavior:'smooth'})}
+  function startCreate(){setFormError('');setDraft(null);setFormKind('property');setPhotoUrl('');setShowForm(true)}
+  function startEdit(item:Listing){setFormError('');setDraft(item);setFormKind(item.kind);setPhotoUrl(item.images?.[0]||'');setShowForm(true);window.scrollTo({top:400,behavior:'smooth'})}
   async function saveListing(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();if(!supabase)return
-    const f=new FormData(event.currentTarget);const kind=f.get('kind') as Kind;const title=String(f.get('title'))
+    event.preventDefault();if(!supabase||saving)return
+    const f=new FormData(event.currentTarget);const kind=f.get('kind') as Kind;const title=String(f.get('title')).trim()
+    const location=String(f.get('location')).trim();const description=String(f.get('description')).trim()
+    const problem=title.length<4?'The title needs at least 4 characters.':location.length<2?'The location needs at least 2 characters.':description.length<10?'The description needs at least 10 characters. Add a few more words.':''
+    setFormError(problem);if(problem){notify({text:problem,type:'error'});return}
     const slug=draft?.slug||title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'')+'-'+Math.random().toString(36).slice(2,6)
     const field=(name:string)=>String(f.get(name)||'').trim()||null
-    const payload:any={kind,title,slug,location:String(f.get('location')),purpose:String(f.get('purpose')),price:Number(f.get('price')),status:String(f.get('status')),description:String(f.get('description')),features:String(f.get('features')).split(',').map(x=>x.trim()).filter(Boolean),images:[photoUrl||field('image')||draft?.images?.[0]||'/images/abuja-residence.jpg'],is_demo:false,is_published:f.get('published')==='on'}
+    const payload:any={kind,title,slug,location,purpose:String(f.get('purpose')),price:Number(f.get('price')),status:String(f.get('status')),description,features:String(f.get('features')).split(',').map(x=>x.trim()).filter(Boolean),images:[photoUrl||field('image')||draft?.images?.[0]||'/images/abuja-residence.jpg'],is_demo:false,is_published:f.get('published')==='on'}
     if(kind==='property'){payload.property_type=field('property_type');payload.bedrooms=Number(f.get('bedrooms'))||null;payload.bathrooms=Number(f.get('bathrooms'))||null;payload.area_sqm=Number(f.get('area_sqm'))||null}
     else{payload.brand=field('brand');payload.model=field('model');payload.year=Number(f.get('year'))||null;payload.condition=field('condition');payload.mileage=field('mileage');payload.transmission=field('transmission');payload.fuel=field('fuel');payload.colour=field('colour')}
+    setSaving(true)
     const result=draft?await supabase.from('tlinecars_listings').update(payload).eq('id',draft.id):await supabase.from('tlinecars_listings').insert(payload)
-    if(result.error){notify({text:`Listing not saved: ${result.error.message}`,type:'error'});return}
+    setSaving(false)
+    if(result.error){const text=`Listing not saved: ${result.error.message}`;setFormError(text);notify({text,type:'error'});return}
     setShowForm(false);setDraft(null);setPhotoUrl('');await loadAdminData();notify({text:draft?'Listing updated.':'Listing saved.',type:'success'})
   }
   async function togglePublish(item:Listing){if(!supabase)return;const {error}=await supabase.from('tlinecars_listings').update({is_published:!item.is_published}).eq('id',item.id);if(error){notify({text:'Could not update this listing.',type:'error'});return}loadAdminData()}
   async function changeStatus(item:Listing,status:ListingStatus){if(!supabase)return;const {error}=await supabase.from('tlinecars_listings').update({status}).eq('id',item.id);if(error){notify({text:'Could not update availability.',type:'error'});return}loadAdminData()}
   async function deleteListing(item:Listing){if(!supabase||!window.confirm(`Delete “${item.title}”? This can't be undone.`))return;const {error}=await supabase.from('tlinecars_listings').delete().eq('id',item.id);if(error){notify({text:'Could not delete this listing.',type:'error'});return}loadAdminData()}
-  async function uploadImage(file?:File){if(!supabase||!file)return;if(file.size>8*1024*1024){notify({text:'Choose an image smaller than 8 MB.',type:'error'});return}setUploadBusy(true);const path=`${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'-')}`;const {error}=await supabase.storage.from('tlinecars-listing-media').upload(path,file,{upsert:false});if(error){notify({text:'Image upload failed. Confirm the Tlinecars image bucket is configured.',type:'error'});setUploadBusy(false);return}const {data}=supabase.storage.from('tlinecars-listing-media').getPublicUrl(path);setPhotoUrl(data.publicUrl);setUploadBusy(false)}
+  async function uploadImage(input:HTMLInputElement){
+    const file=input.files?.[0];if(!supabase||!file)return
+    setUploadBusy(true);setFormError('')
+    try{
+      const photo=await preparePhoto(file)
+      const path=`${Date.now()}-${photo.name.replace(/[^a-zA-Z0-9._-]/g,'-')}`
+      const {error}=await supabase.storage.from('tlinecars-listing-media').upload(path,photo,{upsert:false,contentType:photo.type})
+      if(error)throw new Error(error.message)
+      setPhotoUrl(supabase.storage.from('tlinecars-listing-media').getPublicUrl(path).data.publicUrl)
+    }catch(error){
+      const text=`Photo not uploaded: ${error instanceof Error?error.message:'please try again.'}`
+      setFormError(text);notify({text,type:'error'})
+    }finally{setUploadBusy(false);input.value=''}
+  }
   if(!isSupabaseConfigured)return <main className="admin-page"><div className="container admin-wrap"><div className="admin-card admin-connect"><span className="admin-lock"><LockKeyhole/></span><div className="eyebrow"><span/> PRIVATE ADMIN</div><h1>Dashboard setup<br/><em>is in progress.</em></h1><p>Admin access is only enabled after the private database and security policies are configured. Connect Supabase using the deployment guide, then sign in here.</p><Link to="/contact" className="button button-dark">Return to the website <ArrowRight size={16}/></Link><p className="admin-secure-note"><ShieldCheck size={15}/> Admin credentials are never stored in the browser.</p></div></div></main>
   return <main className="admin-page"><div className="container admin-wrap">
     {!session?<div className="admin-card"><div className="admin-card-brand"><Brand/></div><div className="eyebrow"><span/> AUTHORISED ACCESS ONLY</div><h1>Welcome back,<br/><em>Lucky.</em></h1><p>Sign in to manage your listings and enquiries.</p><form onSubmit={login} className="admin-form"><label>Username<input name="username" id="admin-username" required value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username"/></label><label>Password<input name="password" id="admin-password" required type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password"/></label><button className="button button-dark" disabled={busy}>{busy?<><LoaderCircle className="spin" size={17}/> Signing in…</>:<>Sign in securely <ArrowRight size={16}/></>}</button></form><div className="admin-secure-note"><LockKeyhole size={14}/> Private dashboard · Secure sign-in</div></div>
@@ -323,9 +344,9 @@ function AdminPage({notify}: {notify:(message:ToastMessage)=>void}) {
     :<div className="admin-dashboard"><div className="admin-dashboard-head"><div><div className="eyebrow"><span/> THOPLINE BY LUCKY OVIE · ADMIN</div><h1>Good to see you, Lucky.</h1><p>Manage your collection and keep every detail up to date.</p></div><button className="admin-signout" onClick={signOut}>Sign out <ArrowRight size={14}/></button></div>
       <div className="admin-stats"><div><span>LIVE LISTINGS</span><b>{listings.filter(x=>x.is_published).length}</b><small>Visible to the public</small></div><div><span>HIDDEN LISTINGS</span><b>{listings.filter(x=>!x.is_published).length}</b><small>Saved but not public</small></div><div><span>NEW ENQUIRIES</span><b>{enquiries.length}</b><small>Most recent 30 enquiries</small></div></div>
       <div className="admin-listings-head"><div><h2>Your listings</h2><p>Set availability honestly. Updates appear on the public catalogue.</p></div><button className="button button-dark" onClick={()=>showForm?setShowForm(false):startCreate()}>{showForm?<X size={17}/>:<span>+</span>}{showForm?'Close':'Add a listing'}</button></div>
-      {showForm&&<form key={draft?.id||'new'} className="admin-listing-form" onSubmit={saveListing}><h3>{draft?'Edit listing':'New listing'}</h3><div className="form-row"><label>Listing type<select required name="kind" value={formKind} onChange={e=>setFormKind(e.target.value as Kind)}><option value="property">Property</option><option value="vehicle">Vehicle</option></select></label><label>Purpose<select required name="purpose" defaultValue={draft?.purpose||'For sale'}><option>For sale</option><option>For rent</option><option>Short let</option><option>Lease</option></select></label></div><div className="form-row"><label>Public title<input required name="title" defaultValue={draft?.title||''} placeholder="e.g. Bright 3-bedroom home in Jabi"/></label><label>Location<input required name="location" defaultValue={draft?.location||''} placeholder="Area, Abuja"/></label></div><div className="form-row"><label>Price (NGN)<input required name="price" type="number" min="0" defaultValue={draft?.price||''} placeholder="e.g. 85000000"/></label><label>Availability<select name="status" defaultValue={draft?.status||'Available'}><option>Available</option><option>Sold</option><option>Rented</option><option>Occupied</option></select></label></div>
+      {showForm&&<form key={draft?.id||'new'} className="admin-listing-form" onSubmit={saveListing}><h3>{draft?'Edit listing':'New listing'}</h3><div className="form-row"><label>Listing type<select required name="kind" value={formKind} onChange={e=>setFormKind(e.target.value as Kind)}><option value="property">Property</option><option value="vehicle">Vehicle</option></select></label><label>Purpose<select required name="purpose" defaultValue={draft?.purpose||'For sale'}><option>For sale</option><option>For rent</option><option>Short let</option><option>Lease</option></select></label></div><div className="form-row"><label>Public title<input required minLength={4} maxLength={140} name="title" defaultValue={draft?.title||''} placeholder="e.g. Bright 3-bedroom home in Jabi"/></label><label>Location<input required minLength={2} maxLength={140} name="location" defaultValue={draft?.location||''} placeholder="Area, Abuja"/></label></div><div className="form-row"><label>Price (NGN)<input required name="price" type="number" min="0" defaultValue={draft?.price||''} placeholder="e.g. 85000000"/></label><label>Availability<select name="status" defaultValue={draft?.status||'Available'}><option>Available</option><option>Sold</option><option>Rented</option><option>Occupied</option></select></label></div>
         {formKind==='property'?<><div className="form-row"><label>Property type<input required name="property_type" defaultValue={draft?.property_type||''} placeholder="Duplex, apartment, land…"/></label><label>Bedrooms<input name="bedrooms" type="number" min="0" defaultValue={draft?.bedrooms??''}/></label></div><div className="form-row"><label>Bathrooms<input name="bathrooms" type="number" min="0" defaultValue={draft?.bathrooms??''}/></label><label>Floor area (sqm)<input name="area_sqm" type="number" min="0" defaultValue={draft?.area_sqm??''}/></label></div></>:<><div className="form-row"><label>Make / brand<input required name="brand" defaultValue={draft?.brand||''} placeholder="Toyota, Mercedes-Benz…"/></label><label>Model<input required name="model" defaultValue={draft?.model||''} placeholder="Model and trim"/></label></div><div className="form-row"><label>Year<input name="year" type="number" min="1950" max="2100" defaultValue={draft?.year??''}/></label><label>Condition<input name="condition" defaultValue={draft?.condition||''} placeholder="Foreign used, brand new…"/></label></div><div className="form-row"><label>Mileage<input name="mileage" defaultValue={draft?.mileage||''} placeholder="e.g. 52,000 km"/></label><label>Transmission<input name="transmission" defaultValue={draft?.transmission||''} placeholder="Automatic / Manual"/></label></div><div className="form-row"><label>Fuel<input name="fuel" defaultValue={draft?.fuel||''} placeholder="Petrol, diesel, hybrid…"/></label><label>Colour<input name="colour" defaultValue={draft?.colour||''} placeholder="Exterior colour"/></label></div></>}
-        <label>Description<textarea required name="description" rows={3} defaultValue={draft?.description||''}/></label><label>Features <span>(comma separated)</span><input name="features" defaultValue={draft?.features?.join(', ')||''} placeholder="Parking, new kitchen, estate security"/></label><label>Cover image URL<input name="image" value={photoUrl} onChange={e=>setPhotoUrl(e.target.value)} placeholder="Paste an image link, or upload below"/></label><label className="upload-label"><span>Upload a cover photo {uploadBusy&&<LoaderCircle className="spin" size={15}/>}</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>uploadImage(e.target.files?.[0])}/></label><label className="checkbox-label"><input name="published" type="checkbox" defaultChecked={draft?.is_published??true}/> Publish listing immediately</label><button disabled={uploadBusy} className="button button-dark">{draft?'Save changes':'Save listing'} <ArrowRight size={15}/></button></form>}
+        <label>Description <span>(at least 10 characters)</span><textarea required minLength={10} maxLength={6000} name="description" rows={3} defaultValue={draft?.description||''}/></label><label>Features <span>(comma separated)</span><input name="features" defaultValue={draft?.features?.join(', ')||''} placeholder="Parking, new kitchen, estate security"/></label><label>Cover image URL<input name="image" value={photoUrl} onChange={e=>setPhotoUrl(e.target.value)} placeholder="Paste an image link, or upload below"/></label><label className="upload-label"><span>Upload a cover photo {uploadBusy&&<LoaderCircle className="spin" size={15}/>}</span><input type="file" accept="image/*" disabled={uploadBusy} onChange={e=>uploadImage(e.target)}/></label>{photoUrl&&<figure className="upload-preview"><img src={photoUrl} alt="Cover photo preview"/><figcaption>Photo added. Now tap <b>{draft?'Save changes':'Save listing'}</b> below.</figcaption></figure>}<label className="checkbox-label"><input name="published" type="checkbox" defaultChecked={draft?.is_published??true}/> Publish listing immediately</label>{formError&&<p className="form-error" role="alert">{formError}</p>}<button disabled={uploadBusy||saving} className="button button-dark">{uploadBusy?'Uploading photo…':saving?'Saving…':draft?'Save changes':'Save listing'} <ArrowRight size={15}/></button></form>}
       <div className="admin-list-table">{listings.length===0?<div className="admin-empty"><Layers3 size={22}/><b>Nothing here just yet.</b><span>Add your first listing to get started.</span></div>:listings.map(item=><div key={item.id} className="admin-row"><img src={item.images?.[0]||'/images/abuja-residence.jpg'} alt=""/><div className="admin-row-info"><span>{item.kind==='property'?'PROPERTY':'VEHICLE'}</span><b>{item.title}</b><small>{item.location} · {formatNaira(item.price)}</small></div><select value={item.status} onChange={e=>changeStatus(item,e.target.value as ListingStatus)} aria-label={`Availability of ${item.title}`}><option>Available</option><option>Sold</option><option>Rented</option><option>Occupied</option></select><button className={`publish-toggle ${item.is_published?'published':''}`} onClick={()=>togglePublish(item)}>{item.is_published?'Published':'Hidden'}</button><button className="delete-listing" onClick={()=>deleteListing(item)} aria-label={`Delete ${item.title}`}><X size={16}/></button><button className="edit-listing" onClick={()=>startEdit(item)} aria-label={`Edit ${item.title}`}>Edit</button></div>)}</div>
       <div className="admin-guidance"><ShieldCheck size={16}/><span>Public pages show only published listings. Changes require administrator sign-in.</span></div>
       <section className="admin-inbox"><div className="admin-listings-head"><div><h2>Enquiries</h2><p>Private messages submitted through the website.</p></div><span className="inbox-count">{enquiries.length}</span></div>{enquiries.length===0?<div className="inbox-empty">No enquiries yet. Submitted messages will appear here.</div>:enquiries.map((entry)=><article key={entry.id} className="enquiry-row"><div><b>{entry.name}</b><span>{new Date(entry.created_at).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'})}</span></div><a href={`tel:${entry.phone}`}><Phone size={13}/>{entry.phone}</a>{entry.email&&<a href={`mailto:${entry.email}`}>{entry.email}</a>}<p>{entry.message}</p></article>)}</section>
@@ -333,7 +354,8 @@ function AdminPage({notify}: {notify:(message:ToastMessage)=>void}) {
   </div></main>
 }
 function App() {
-  const {listings,loaded,failed}=useInventory()
+  const {pathname}=useLocation()
+  const {listings,loaded,failed}=useInventory(pathname)
   const {theme,toggleTheme}=useTheme()
   const [toast,setToast]=useState<ToastMessage|null>(null)
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),4300);return()=>clearTimeout(timer)},[toast])
